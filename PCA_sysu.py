@@ -710,73 +710,25 @@ def main_worker_stage1(args,log_s1_name,subdir):
         trainer.train(epoch, train_loader_ir, train_loader_rgb, train_loader_all_ir, train_loader_all_rgb, optimizer, modal_classifier_optimizer_1,
                       print_freq=args.print_freq, train_iters=len(train_loader_ir),adv_flag=args.adv_flag)
 
-        if epoch>=6 and ( (epoch + 1) % args.eval_step == 0 or (epoch == args.epochs - 1)):
-
-##############################
-            args.test_batch=64
-            args.img_w=args.width
-            args.img_h=args.height
-            normalize = T.Normalize(mean=[0.485, 0.456, 0.406],
-                                     std=[0.229, 0.224, 0.225])
-            transform_test = T.Compose([
-                T.ToPILImage(),
-                T.Resize((args.img_h,args.img_w)),
-                T.ToTensor(),
-                normalize,
-            ])
-            mode='all'
-            data_path='./data/sysu'
-            query_img, query_label, query_cam = process_query_sysu(data_path, mode=mode)
-            nquery = len(query_label)
-            queryset = TestData(query_img, query_label, transform=transform_test, img_size=(args.img_w, args.img_h))
-            query_loader = data.DataLoader(queryset, batch_size=args.test_batch, shuffle=False, num_workers=4)
-            query_feat_fc = extract_query_feat(model,query_loader,nquery)
-            for trial in range(10):
-                gall_img, gall_label, gall_cam = process_gallery_sysu(data_path, mode=mode, trial=trial)
-                ngall = len(gall_label)
-                trial_gallset = TestData(gall_img, gall_label, transform=transform_test, img_size=(args.img_w, args.img_h))
-                trial_gall_loader = data.DataLoader(trial_gallset, batch_size=args.test_batch, shuffle=False, num_workers=4)
-
-                gall_feat_fc = extract_gall_feat(model,trial_gall_loader,ngall)
-
-                # fc feature
-                distmat = np.matmul(query_feat_fc, np.transpose(gall_feat_fc))
-                cmc, mAP, mINP = eval_sysu(-distmat, query_label, gall_label, query_cam, gall_cam)
-
-                if trial == 0:
-                    all_cmc = cmc
-                    all_mAP = mAP
-                    all_mINP = mINP
-
-                else:
-                    all_cmc = all_cmc + cmc
-                    all_mAP = all_mAP + mAP
-                    all_mINP = all_mINP + mINP
-
-                print('Test Trial: {}'.format(trial))
-                print(
-                    'FC:   Rank-1: {:.2%} | Rank-5: {:.2%} | Rank-10: {:.2%}| Rank-20: {:.2%}| mAP: {:.2%}| mINP: {:.2%}'.format(
-                        cmc[0], cmc[4], cmc[9], cmc[19], mAP, mINP))
-
-            cmc = all_cmc / 10
-            mAP = all_mAP / 10
-            mINP = all_mINP / 10
-            print('All Average:')
-            print('FC:     Rank-1: {:.2%} | Rank-5: {:.2%} | Rank-10: {:.2%}| Rank-20: {:.2%}| mAP: {:.2%}| mINP: {:.2%}'.format(
-                    cmc[0], cmc[4], cmc[9], cmc[19], mAP, mINP))
-#################################
-            is_best = (mAP > best_mAP)
-            print('is best?',is_best)
-            best_mAP = max(mAP, best_mAP)
-            save_checkpoint({
-                'state_dict': model.state_dict(),
-                'state_dict_modal': net_modal_classifier1.state_dict(),
-                'epoch': epoch + 1,
-                'best_mAP': best_mAP,
-            }, is_best, fpath=osp.join(args.logs_dir, 'checkpoint.pth.tar'))
-
-            print('\n * Finished epoch {:3d}  model mAP: {:5.1%}  best: {:5.1%}{}\n'.
-                  format(epoch, mAP, best_mAP, ' *' if is_best else ''))
+        # ---- AG-ReID.v2: evaluate exp4 (C->A) every epoch, Rank-1 selects model_best ----
+        sel = evaluate_agreidv2(
+            model, args.data_dir, protocols=(SELECTION_PROTOCOL,),
+            height=args.height, width=args.width,
+            batch_size=getattr(args, 'test_batch', 64), workers=args.workers)[SELECTION_PROTOCOL]
+        r1, mAP = sel['rank1'], sel['mAP']
+        is_best = r1 > best_R1
+        if is_best:
+            best_R1, best_mAP, best_epoch = r1, mAP, epoch
+        save_checkpoint({
+            'state_dict': model.state_dict(),
+            'state_dict_modal': net_modal_classifier1.state_dict(),
+            'epoch': epoch + 1,
+            'best_R1': best_R1,
+            'best_mAP': best_mAP,
+        }, is_best, fpath=osp.join(args.logs_dir, 'checkpoint.pth.tar'))
+        print('\n * Finished epoch {:3d}  exp4(C->A) R1: {:5.1%}  mAP: {:5.1%}  '
+              'best R1: {:5.1%} (epoch {}){}\n'.format(
+                  epoch, r1, mAP, best_R1, best_epoch, ' *' if is_best else ''))
 ############################
         lr_scheduler.step()
         lr_scheduler_modal.step()
@@ -1176,72 +1128,25 @@ def main_worker_stage2(args,log_s1_name,log_s2_name,subdir,update_subdir=None):
                       print_freq=args.print_freq, train_iters=len(train_loader_ir),adv_flag=args.adv_flag)
 
 
-        # if epoch>=6 and ( (epoch + 1) % args.eval_step == 0 or (epoch == args.epochs - 1)):
-        if epoch >= 0:
-##############################
-            args.test_batch=64
-            args.img_w=args.width
-            args.img_h=args.height
-            normalize = T.Normalize(mean=[0.485, 0.456, 0.406],
-                                     std=[0.229, 0.224, 0.225])
-            transform_test = T.Compose([
-                T.ToPILImage(),
-                T.Resize((args.img_h,args.img_w)),
-                T.ToTensor(),
-                normalize,
-            ])
-            mode='all'
-            data_path='./data/sysu'
-            query_img, query_label, query_cam = process_query_sysu(data_path, mode=mode)
-            nquery = len(query_label)
-            queryset = TestData(query_img, query_label, transform=transform_test, img_size=(args.img_w, args.img_h))
-            query_loader = data.DataLoader(queryset, batch_size=args.test_batch, shuffle=False, num_workers=4)
-            query_feat_fc = extract_query_feat(model,query_loader,nquery)
-            for trial in range(10):
-                gall_img, gall_label, gall_cam = process_gallery_sysu(data_path, mode=mode, trial=trial)
-                ngall = len(gall_label)
-                trial_gallset = TestData(gall_img, gall_label, transform=transform_test, img_size=(args.img_w, args.img_h))
-                trial_gall_loader = data.DataLoader(trial_gallset, batch_size=args.test_batch, shuffle=False, num_workers=4)
-
-                gall_feat_fc = extract_gall_feat(model,trial_gall_loader,ngall)
-
-                # fc feature
-                distmat = np.matmul(query_feat_fc, np.transpose(gall_feat_fc))
-                cmc, mAP, mINP = eval_sysu(-distmat, query_label, gall_label, query_cam, gall_cam)
-
-                if trial == 0:
-                    all_cmc = cmc
-                    all_mAP = mAP
-                    all_mINP = mINP
-
-                else:
-                    all_cmc = all_cmc + cmc
-                    all_mAP = all_mAP + mAP
-                    all_mINP = all_mINP + mINP
-
-                print('Test Trial: {}'.format(trial))
-                print(
-                    'FC:   Rank-1: {:.2%} | Rank-5: {:.2%} | Rank-10: {:.2%}| Rank-20: {:.2%}| mAP: {:.2%}| mINP: {:.2%}'.format(
-                        cmc[0], cmc[4], cmc[9], cmc[19], mAP, mINP))
-
-            cmc = all_cmc / 10
-            mAP = all_mAP / 10
-            mINP = all_mINP / 10
-            print('All Average:')
-            print('FC:     Rank-1: {:.2%} | Rank-5: {:.2%} | Rank-10: {:.2%}| Rank-20: {:.2%}| mAP: {:.2%}| mINP: {:.2%}'.format(
-                    cmc[0], cmc[4], cmc[9], cmc[19], mAP, mINP))
-#################################
-            is_best = (mAP > best_mAP)
-            best_mAP = max(mAP, best_mAP)
-            save_checkpoint({
-                'state_dict': model.state_dict(),
-                'state_dict_modal': net_modal_classifier1.state_dict(),
-                'epoch': epoch + 1,
-                'best_mAP': best_mAP,
-            }, is_best, fpath=osp.join(args.logs_dir, 'checkpoint.pth.tar'))
-
-            print('\n * Finished epoch {:3d}  model mAP: {:5.1%}  best: {:5.1%}{}\n'.
-                  format(epoch, mAP, best_mAP, ' *' if is_best else ''))
+        # ---- AG-ReID.v2: evaluate exp4 (C->A) every epoch, Rank-1 selects model_best ----
+        sel = evaluate_agreidv2(
+            model, args.data_dir, protocols=(SELECTION_PROTOCOL,),
+            height=args.height, width=args.width,
+            batch_size=getattr(args, 'test_batch', 64), workers=args.workers)[SELECTION_PROTOCOL]
+        r1, mAP = sel['rank1'], sel['mAP']
+        is_best = r1 > best_R1
+        if is_best:
+            best_R1, best_mAP, best_epoch = r1, mAP, epoch
+        save_checkpoint({
+            'state_dict': model.state_dict(),
+            'state_dict_modal': net_modal_classifier1.state_dict(),
+            'epoch': epoch + 1,
+            'best_R1': best_R1,
+            'best_mAP': best_mAP,
+        }, is_best, fpath=osp.join(args.logs_dir, 'checkpoint.pth.tar'))
+        print('\n * Finished epoch {:3d}  exp4(C->A) R1: {:5.1%}  mAP: {:5.1%}  '
+              'best R1: {:5.1%} (epoch {}){}\n'.format(
+                  epoch, r1, mAP, best_R1, best_epoch, ' *' if is_best else ''))
 ############################
         lr_scheduler.step()
         lr_scheduler_modal.step()
