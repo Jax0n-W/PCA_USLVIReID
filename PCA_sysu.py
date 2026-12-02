@@ -387,10 +387,10 @@ def associated_analysis_for_all(all_origin,all_pred,image_paths_for_all,log_dir)
         flag_rgb=0
         for idx, lab in enumerate(all_pred):
             if lab_ == lab:
-                if 'ir_modify' in image_paths_for_all[idx]:
+                if is_ir_path(image_paths_for_all[idx]):
                     flag_ir=1
                     flag_ir_list[idx_]=1
-                elif 'rgb_modify' in image_paths_for_all[idx]:
+                elif is_rgb_path(image_paths_for_all[idx]):
                     flag_rgb=1
                     flag_rgb_list[idx_] = 1
         class_NIRVIS_list_modal_all.extend([class_NIRVIS_list_modal])
@@ -569,9 +569,9 @@ def main_worker_stage1(args,log_s1_name,subdir):
             for i, (label,(fname, _, cid)) in enumerate(zip(labels,file)):
                 if label == -1:
                     continue
-                if 'rgb_modify' in fname:
+                if is_rgb_path(fname):
                     centers_RBG[labels[i]].append(features[i])
-                elif 'ir_modify' in fname:
+                elif is_ir_path(fname):
                     centers_IR[labels[i]].append(features[i])
                 else:
                     raise AssertionError
@@ -675,9 +675,9 @@ def main_worker_stage1(args,log_s1_name,subdir):
                 all_file_name.append(fname)
                 all_label.append(label.item())
 
-            if 'ir_modify' in fname and flag_ir_list[label]==1 and flag_rgb_list[label]==1:
+            if is_ir_path(fname) and flag_ir_list[label]==1 and flag_rgb_list[label]==1:
                 pseudo_labeled_dataset_all_ir.append((fname, label.item(), cid))
-            elif 'rgb_modify' in fname and flag_ir_list[label]==1 and flag_rgb_list[label]==1:
+            elif is_rgb_path(fname) and flag_ir_list[label]==1 and flag_rgb_list[label]==1:
                 pseudo_labeled_dataset_all_rgb.append((fname, label.item(), cid))
 
 
@@ -873,9 +873,9 @@ def main_worker_stage2(args,log_s1_name,log_s2_name,subdir,update_subdir=None):
             for i, (label,(fname, _, cid)) in enumerate(zip(labels,file)):
                 if label == -1:
                     continue
-                if 'rgb_modify' in fname:
+                if is_rgb_path(fname):
                     centers_RBG[labels[i]].append(features[i])
-                elif 'ir_modify' in fname:
+                elif is_ir_path(fname):
                     centers_IR[labels[i]].append(features[i])
                 else:
                     raise AssertionError
@@ -983,9 +983,9 @@ def main_worker_stage2(args,log_s1_name,log_s2_name,subdir,update_subdir=None):
                 all_file_name.append(fname)
                 all_label.append(label.item())
 
-            if 'ir_modify' in fname and flag_ir_list[label] == 1 and flag_rgb_list[label] == 1:
+            if is_ir_path(fname) and flag_ir_list[label] == 1 and flag_rgb_list[label] == 1:
                 pseudo_labeled_dataset_all_ir.append((fname, label.item(), cid))
-            elif 'rgb_modify' in fname and flag_ir_list[label] == 1 and flag_rgb_list[label] == 1:
+            elif is_rgb_path(fname) and flag_ir_list[label] == 1 and flag_rgb_list[label] == 1:
                 pseudo_labeled_dataset_all_rgb.append((fname, label.item(), cid))
 
 

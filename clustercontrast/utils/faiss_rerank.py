@@ -15,6 +15,7 @@ import faiss
 
 import torch
 import torch.nn.functional as F
+from agreidv2_modality import is_ir_path, is_rgb_path
 
 from .faiss_utils import search_index_pytorch, search_raw_array_pytorch, \
                             index_init_gpu, index_init_cpu
@@ -198,9 +199,9 @@ def compute_modal_invariant_jaccard_distance(target_features,file, k1=20, k2=6, 
 
             for ii in initial_rank[i,:k2]:
 
-                if 'ir_modify' in all_file_name[ii]:
+                if is_ir_path(all_file_name[ii]):
                     feas_NIR_temp.append(V[ii,:])
-                elif 'rgb_modify' in all_file_name[ii]:
+                elif is_rgb_path(all_file_name[ii]):
                     feas_VIS_temp.append(V[ii,:])
             feas_VIS_temp=np.array(feas_VIS_temp)
             feas_NIR_temp=np.array(feas_NIR_temp)
