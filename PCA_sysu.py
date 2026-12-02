@@ -36,6 +36,9 @@ import torch.utils.data as data
 from torch.autograd import Variable
 import math
 from ChannelAug import ChannelAdap, ChannelAdapGray, ChannelRandomErasing,ChannelExchange,Gray
+from agreidv2_eval import (
+    evaluate_agreidv2, write_results_csv, ALL_PROTOCOLS, SELECTION_PROTOCOL)
+from agreidv2_modality import is_ir_path, is_rgb_path
 from collections import Counter
 # os.environ["PYTORCH_CUDA_ALLOC_CONF"]="max_split_size_mb:32"
 
