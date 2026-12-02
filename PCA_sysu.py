@@ -428,7 +428,7 @@ def main_worker_stage1(args,log_s1_name,subdir):
     best_R1=0
     best_epoch=0
 
-    args.logs_dir = osp.join('logs'+'/'+subdir+'/'+log_s1_name)
+    args.logs_dir = osp.join(args.logs_root, subdir, log_s1_name)
     print('saving log and checkpoint to:',args.logs_dir)
     start_time = time.monotonic()
     cudnn.benchmark = True
@@ -880,7 +880,7 @@ def main_worker_stage2(args,log_s1_name,log_s2_name,subdir,update_subdir=None):
     best_R1=0
     best_epoch=0
     # logs_dir_stage1=args.logs_dir
-    args.logs_dir = osp.join('logs'+'/'+subdir+'/'+log_s2_name)
+    args.logs_dir = osp.join(args.logs_root, subdir, log_s2_name)
 
     start_time = time.monotonic()
 
@@ -898,7 +898,7 @@ def main_worker_stage2(args,log_s1_name,log_s2_name,subdir,update_subdir=None):
 
     # Create model
     model = create_model(args)
-    checkpoint = load_checkpoint(osp.join('./logs/'+subdir+'/'+log_s1_name, 'model_best.pth.tar'))
+    checkpoint = load_checkpoint(osp.join(args.logs_root, subdir, log_s1_name, 'model_best.pth.tar'))
 
     model.load_state_dict(checkpoint['state_dict'])
 
