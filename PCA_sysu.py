@@ -481,7 +481,6 @@ def main_worker_stage1(args,log_s1_name,subdir):
     T.ToTensor(),
     normalizer,
     ChannelRandomErasing(probability = 0.5),
-    ChannelExchange(gray = 2)#2
     ])
 
     transform_thermal = T.Compose( [
@@ -491,8 +490,7 @@ def main_worker_stage1(args,log_s1_name,subdir):
         T.RandomHorizontalFlip(),
         T.ToTensor(),
         normalizer,
-        ChannelRandomErasing(probability = 0.5),
-        ChannelAdapGray(probability =0.5)])
+        ChannelRandomErasing(probability = 0.5)])
     for epoch in range(args.epochs):
         with torch.no_grad():
             if epoch == 0:
@@ -1137,7 +1135,6 @@ def main_worker_stage2(args,log_s1_name,log_s2_name,subdir,update_subdir=None):
         T.ToTensor(),
         normalizer,
         ChannelRandomErasing(probability = 0.5),
-        ChannelExchange(gray = 2)
         ])
 
         transform_thermal = T.Compose( [
@@ -1147,8 +1144,7 @@ def main_worker_stage2(args,log_s1_name,log_s2_name,subdir,update_subdir=None):
             T.RandomHorizontalFlip(),
             T.ToTensor(),
             normalizer,
-            ChannelRandomErasing(probability = 0.5),
-            ChannelAdapGray(probability =0.5)])
+            ChannelRandomErasing(probability = 0.5)])
 
         train_loader_ir = get_train_loader_ir(args, dataset_ir, args.height, args.width,
                                         args.batch_size, args.workers, args.num_instances, iters,
