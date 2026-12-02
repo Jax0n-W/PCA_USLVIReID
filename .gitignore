@@ -1,0 +1,9 @@
+logs/
+logs_smoke/
+*.pth
+*.pth.tar
+*.out
+__pycache__/
+/data/
+/datasets/
+AG-ReID.v2/
