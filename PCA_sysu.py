@@ -437,8 +437,8 @@ def main_worker_stage1(args,log_s1_name,subdir):
     # Create datasets
     iters = args.iters if (args.iters > 0) else None
     print("==> Load unlabeled dataset")
-    dataset_ir = get_data('sysu_ir', args.data_dir)
-    dataset_rgb = get_data('sysu_rgb', args.data_dir)
+    dataset_ir = get_data('agreidv2_ir', args.data_dir)   # aerial C0 -> IR branch
+    dataset_rgb = get_data('agreidv2_rgb', args.data_dir) # ground C2/C3 -> RGB branch
 
     # Create model
     model = create_model(args)
@@ -892,8 +892,8 @@ def main_worker_stage2(args,log_s1_name,log_s2_name,subdir,update_subdir=None):
     # Create datasets
     iters = args.iters if (args.iters > 0) else None
     print("==> Load unlabeled dataset")
-    dataset_ir = get_data('sysu_ir', args.data_dir)
-    dataset_rgb = get_data('sysu_rgb', args.data_dir)
+    dataset_ir = get_data('agreidv2_ir', args.data_dir)   # aerial C0 -> IR branch
+    dataset_rgb = get_data('agreidv2_rgb', args.data_dir) # ground C2/C3 -> RGB branch
 
 
     # Create model
