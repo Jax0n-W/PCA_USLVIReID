@@ -733,94 +733,19 @@ def main_worker_stage1(args,log_s1_name,subdir):
         lr_scheduler.step()
         lr_scheduler_modal.step()
 
-    print('==> Test with the best model all search:')
+    # ---- AG-ReID.v2: model_best of this stage on all four protocols ----
+    print('==> Test model_best on AG-ReID.v2 exp1/exp2/exp4/exp5')
     checkpoint = load_checkpoint(osp.join(args.logs_dir, 'model_best.pth.tar'))
     model.load_state_dict(checkpoint['state_dict'])
-
-    mode='all'
-    data_path='./data/sysu'
-    query_img, query_label, query_cam = process_query_sysu(data_path, mode=mode)
-    nquery = len(query_label)
-    queryset = TestData(query_img, query_label, transform=transform_test, img_size=(args.img_w, args.img_h))
-    query_loader = data.DataLoader(queryset, batch_size=args.test_batch, shuffle=False, num_workers=4)
-    query_feat_fc = extract_query_feat(model,query_loader,nquery)
-    for trial in range(10):
-        gall_img, gall_label, gall_cam = process_gallery_sysu(data_path, mode=mode, trial=trial)
-        ngall = len(gall_label)
-        trial_gallset = TestData(gall_img, gall_label, transform=transform_test, img_size=(args.img_w, args.img_h))
-        trial_gall_loader = data.DataLoader(trial_gallset, batch_size=args.test_batch, shuffle=False, num_workers=4)
-
-        gall_feat_fc = extract_gall_feat(model,trial_gall_loader,ngall)
-        # fc feature
-        distmat = np.matmul(query_feat_fc, np.transpose(gall_feat_fc))
-
-        cmc, mAP, mINP = eval_sysu(-distmat, query_label, gall_label, query_cam, gall_cam)
-        if trial == 0:
-            all_cmc = cmc
-            all_mAP = mAP
-            all_mINP = mINP
-
-        else:
-            all_cmc = all_cmc + cmc
-            all_mAP = all_mAP + mAP
-            all_mINP = all_mINP + mINP
-
-
-        print('Test Trial: {}'.format(trial))
-        print(
-            'FC:   Rank-1: {:.2%} | Rank-5: {:.2%} | Rank-10: {:.2%}| Rank-20: {:.2%}| mAP: {:.2%}| mINP: {:.2%}'.format(
-                cmc[0], cmc[4], cmc[9], cmc[19], mAP, mINP))
-    cmc = all_cmc / 10
-    mAP = all_mAP / 10
-    mINP = all_mINP / 10
-    print('All Average:')
-    print('FC:     Rank-1: {:.2%} | Rank-5: {:.2%} | Rank-10: {:.2%}| Rank-20: {:.2%}| mAP: {:.2%}| mINP: {:.2%}'.format(
-            cmc[0], cmc[4], cmc[9], cmc[19], mAP, mINP))
-    end_time = time.monotonic()
-    print('Total running time: ', timedelta(seconds=end_time - start_time))
-
-    print('==> Test with the best model indoor search:')
-    checkpoint = load_checkpoint(osp.join(args.logs_dir, 'model_best.pth.tar'))
-    model.load_state_dict(checkpoint['state_dict'])
-    mode='indoor'
-    data_path='./data/sysu'
-    query_img, query_label, query_cam = process_query_sysu(data_path, mode=mode)
-    nquery = len(query_label)
-    queryset = TestData(query_img, query_label, transform=transform_test, img_size=(args.img_w, args.img_h))
-    query_loader = data.DataLoader(queryset, batch_size=args.test_batch, shuffle=False, num_workers=4)
-    query_feat_fc = extract_query_feat(model,query_loader,nquery)
-    for trial in range(10):
-        gall_img, gall_label, gall_cam = process_gallery_sysu(data_path, mode=mode, trial=trial)
-        ngall = len(gall_label)
-        trial_gallset = TestData(gall_img, gall_label, transform=transform_test, img_size=(args.img_w, args.img_h))
-        trial_gall_loader = data.DataLoader(trial_gallset, batch_size=args.test_batch, shuffle=False, num_workers=4)
-
-        gall_feat_fc = extract_gall_feat(model,trial_gall_loader,ngall)
-        # fc feature
-        distmat = np.matmul(query_feat_fc, np.transpose(gall_feat_fc))
-
-        cmc, mAP, mINP = eval_sysu(-distmat, query_label, gall_label, query_cam, gall_cam)
-        if trial == 0:
-            all_cmc = cmc
-            all_mAP = mAP
-            all_mINP = mINP
-
-        else:
-            all_cmc = all_cmc + cmc
-            all_mAP = all_mAP + mAP
-            all_mINP = all_mINP + mINP
-
-
-        print('Test Trial: {}'.format(trial))
-        print(
-            'FC:   Rank-1: {:.2%} | Rank-5: {:.2%} | Rank-10: {:.2%}| Rank-20: {:.2%}| mAP: {:.2%}| mINP: {:.2%}'.format(
-                cmc[0], cmc[4], cmc[9], cmc[19], mAP, mINP))
-    cmc = all_cmc / 10
-    mAP = all_mAP / 10
-    mINP = all_mINP / 10
-    print('All Average:')
-    print('FC:     Rank-1: {:.2%} | Rank-5: {:.2%} | Rank-10: {:.2%}| Rank-20: {:.2%}| mAP: {:.2%}| mINP: {:.2%}'.format(
-            cmc[0], cmc[4], cmc[9], cmc[19], mAP, mINP))
+    results = evaluate_agreidv2(
+        model, args.data_dir, protocols=ALL_PROTOCOLS,
+        height=args.height, width=args.width,
+        batch_size=getattr(args, 'test_batch', 64), workers=args.workers)
+    write_results_csv(
+        results,
+        osp.join(args.logs_dir, 'agreidv2_results_seed{}.csv'.format(args.seed)),
+        extra={'method': 'PCAL', 'stage': 1,
+               'best_epoch': checkpoint['epoch'] - 1, 'seed': args.seed})
     end_time = time.monotonic()
     print('Total running time: ', timedelta(seconds=end_time - start_time))
 
@@ -1150,92 +1075,19 @@ def main_worker_stage2(args,log_s1_name,log_s2_name,subdir,update_subdir=None):
 ############################
         lr_scheduler.step()
         lr_scheduler_modal.step()
-    print('==> Test with the best model:')
+    # ---- AG-ReID.v2: model_best of this stage on all four protocols ----
+    print('==> Test model_best on AG-ReID.v2 exp1/exp2/exp4/exp5')
     checkpoint = load_checkpoint(osp.join(args.logs_dir, 'model_best.pth.tar'))
     model.load_state_dict(checkpoint['state_dict'])
-    mode='all'
-    print(mode)
-    data_path='./data/sysu'
-    query_img, query_label, query_cam = process_query_sysu(data_path, mode=mode)
-    nquery = len(query_label)
-    queryset = TestData(query_img, query_label, transform=transform_test, img_size=(args.img_w, args.img_h))
-    query_loader = data.DataLoader(queryset, batch_size=args.test_batch, shuffle=False, num_workers=4)
-    query_feat_fc = extract_query_feat(model,query_loader,nquery)
-    for trial in range(10):
-        gall_img, gall_label, gall_cam = process_gallery_sysu(data_path, mode=mode, trial=trial)
-        ngall = len(gall_label)
-        trial_gallset = TestData(gall_img, gall_label, transform=transform_test, img_size=(args.img_w, args.img_h))
-        trial_gall_loader = data.DataLoader(trial_gallset, batch_size=args.test_batch, shuffle=False, num_workers=4)
-
-        gall_feat_fc = extract_gall_feat(model,trial_gall_loader,ngall)
-        # fc feature
-        distmat = np.matmul(query_feat_fc, np.transpose(gall_feat_fc))
-
-        cmc, mAP, mINP = eval_sysu(-distmat, query_label, gall_label, query_cam, gall_cam)
-        if trial == 0:
-            all_cmc = cmc
-            all_mAP = mAP
-            all_mINP = mINP
-
-        else:
-            all_cmc = all_cmc + cmc
-            all_mAP = all_mAP + mAP
-            all_mINP = all_mINP + mINP
-
-
-        print('Test Trial: {}'.format(trial))
-        print(
-            'FC:   Rank-1: {:.2%} | Rank-5: {:.2%} | Rank-10: {:.2%}| Rank-20: {:.2%}| mAP: {:.2%}| mINP: {:.2%}'.format(
-                cmc[0], cmc[4], cmc[9], cmc[19], mAP, mINP))
-    cmc = all_cmc / 10
-    mAP = all_mAP / 10
-    mINP = all_mINP / 10
-    print('All Average:')
-    print('FC:     Rank-1: {:.2%} | Rank-5: {:.2%} | Rank-10: {:.2%}| Rank-20: {:.2%}| mAP: {:.2%}| mINP: {:.2%}'.format(
-            cmc[0], cmc[4], cmc[9], cmc[19], mAP, mINP))
-#################################
-
-    mode='indoor'
-    print(mode)
-    data_path='./data/sysu'
-    query_img, query_label, query_cam = process_query_sysu(data_path, mode=mode)
-    nquery = len(query_label)
-    queryset = TestData(query_img, query_label, transform=transform_test, img_size=(args.img_w, args.img_h))
-    query_loader = data.DataLoader(queryset, batch_size=args.test_batch, shuffle=False, num_workers=4)
-    query_feat_fc = extract_query_feat(model,query_loader,nquery)
-    for trial in range(10):
-        gall_img, gall_label, gall_cam = process_gallery_sysu(data_path, mode=mode, trial=trial)
-        ngall = len(gall_label)
-        trial_gallset = TestData(gall_img, gall_label, transform=transform_test, img_size=(args.img_w, args.img_h))
-        trial_gall_loader = data.DataLoader(trial_gallset, batch_size=args.test_batch, shuffle=False, num_workers=4)
-
-        gall_feat_fc = extract_gall_feat(model,trial_gall_loader,ngall)
-        # fc feature
-        distmat = np.matmul(query_feat_fc, np.transpose(gall_feat_fc))
-
-        cmc, mAP, mINP = eval_sysu(-distmat, query_label, gall_label, query_cam, gall_cam)
-        if trial == 0:
-            all_cmc = cmc
-            all_mAP = mAP
-            all_mINP = mINP
-
-        else:
-            all_cmc = all_cmc + cmc
-            all_mAP = all_mAP + mAP
-            all_mINP = all_mINP + mINP
-
-
-        print('Test Trial: {}'.format(trial))
-        print(
-            'FC:   Rank-1: {:.2%} | Rank-5: {:.2%} | Rank-10: {:.2%}| Rank-20: {:.2%}| mAP: {:.2%}| mINP: {:.2%}'.format(
-                cmc[0], cmc[4], cmc[9], cmc[19], mAP, mINP))
-    cmc = all_cmc / 10
-    mAP = all_mAP / 10
-    mINP = all_mINP / 10
-    print('All Average:')
-    print('FC:     Rank-1: {:.2%} | Rank-5: {:.2%} | Rank-10: {:.2%}| Rank-20: {:.2%}| mAP: {:.2%}| mINP: {:.2%}'.format(
-            cmc[0], cmc[4], cmc[9], cmc[19], mAP, mINP))
-
+    results = evaluate_agreidv2(
+        model, args.data_dir, protocols=ALL_PROTOCOLS,
+        height=args.height, width=args.width,
+        batch_size=getattr(args, 'test_batch', 64), workers=args.workers)
+    write_results_csv(
+        results,
+        osp.join(args.logs_dir, 'agreidv2_results_seed{}.csv'.format(args.seed)),
+        extra={'method': 'PCAL', 'stage': 2,
+               'best_epoch': checkpoint['epoch'] - 1, 'seed': args.seed})
     end_time = time.monotonic()
     print('Total running time: ', timedelta(seconds=end_time - start_time))
 
