@@ -415,12 +415,11 @@ def main():
         np.random.seed(args.seed)
         torch.manual_seed(args.seed)
         cudnn.deterministic = True
-    log_s1_name = 'sysu_s1'
-    log_s2_name = 'sysu_s2'
-    subdir = datetime.strftime(datetime.now(), '%Y%m%d-%H%M%S')
+    log_s1_name = 'agreidv2_s1'
+    log_s2_name = 'agreidv2_s2'
+    args.logs_root = args.logs_dir  # stage functions overwrite args.logs_dir
+    subdir = 'seed{}_{}'.format(args.seed, datetime.strftime(datetime.now(), '%Y%m%d-%H%M%S'))
     main_worker_stage1(args,log_s1_name,subdir)
-    # subdir='20230806'
-
     main_worker_stage2(args,log_s1_name,log_s2_name,subdir) #add CMA
 
 def main_worker_stage1(args,log_s1_name,subdir):
