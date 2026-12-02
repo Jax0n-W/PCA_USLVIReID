@@ -425,6 +425,8 @@ def main():
 def main_worker_stage1(args,log_s1_name,subdir):
     start_epoch=0
     best_mAP=0
+    best_R1=0
+    best_epoch=0
 
     args.logs_dir = osp.join('logs'+'/'+subdir+'/'+log_s1_name)
     print('saving log and checkpoint to:',args.logs_dir)
@@ -875,6 +877,8 @@ def main_worker_stage1(args,log_s1_name,subdir):
 def main_worker_stage2(args,log_s1_name,log_s2_name,subdir,update_subdir=None):
     start_epoch=0
     best_mAP=0
+    best_R1=0
+    best_epoch=0
     # logs_dir_stage1=args.logs_dir
     args.logs_dir = osp.join('logs'+'/'+subdir+'/'+log_s2_name)
 
