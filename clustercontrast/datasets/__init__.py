@@ -13,6 +13,7 @@ from .regdb_ir import regdb_ir
 from .regdb_rgb import regdb_rgb
 from .agreidv2_ir import agreidv2_ir
 from .agreidv2_rgb import agreidv2_rgb
+from .lagper import lagper_ir, lagper_rgb
 __factory = {
     'market1501': Market1501,
     'msmt17': MSMT17,
@@ -26,6 +27,8 @@ __factory = {
     'regdb_rgb':regdb_rgb,
     'agreidv2_ir': agreidv2_ir,
     'agreidv2_rgb': agreidv2_rgb,
+    'lagper_ir': lagper_ir,
+    'lagper_rgb': lagper_rgb,
 }
 
 
