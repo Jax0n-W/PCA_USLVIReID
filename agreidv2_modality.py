@@ -31,6 +31,13 @@ GROUND_CAMERAS = frozenset([2, 3])
 def path_modality(fname):
     """Return 'ir' (aerial / infrared branch) or 'rgb' (ground / visible)."""
     fname = str(fname)
+    parts = set(fname.replace('\\', '/').split('/'))
+    if {'aerial_modify', 'ground_modify'} <= parts:
+        raise ValueError('Ambiguous LAGPeR path: ' + fname)
+    if 'aerial_modify' in parts:
+        return 'ir'
+    if 'ground_modify' in parts:
+        return 'rgb'
     if 'ir_modify' in fname:
         return 'ir'
     if 'rgb_modify' in fname:
