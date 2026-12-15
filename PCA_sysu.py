@@ -36,8 +36,8 @@ import torch.utils.data as data
 from torch.autograd import Variable
 import math
 from ChannelAug import ChannelAdap, ChannelAdapGray, ChannelRandomErasing,ChannelExchange,Gray
-from agreidv2_eval import (
-    evaluate_agreidv2, write_results_csv, ALL_PROTOCOLS, SELECTION_PROTOCOL)
+from lagper_eval import (
+    evaluate_lagper, write_results_csv, ALL_PROTOCOLS, SELECTION_PROTOCOL)
 from agreidv2_modality import is_ir_path, is_rgb_path
 from collections import Counter
 # os.environ["PYTORCH_CUDA_ALLOC_CONF"]="max_split_size_mb:32"
@@ -415,8 +415,8 @@ def main():
         np.random.seed(args.seed)
         torch.manual_seed(args.seed)
         cudnn.deterministic = True
-    log_s1_name = 'agreidv2_s1'
-    log_s2_name = 'agreidv2_s2'
+    log_s1_name = 'lagper_s1'
+    log_s2_name = 'lagper_s2'
     args.logs_root = args.logs_dir  # stage functions overwrite args.logs_dir
     subdir = 'seed{}_{}'.format(args.seed, datetime.strftime(datetime.now(), '%Y%m%d-%H%M%S'))
     main_worker_stage1(args,log_s1_name,subdir)
@@ -710,8 +710,8 @@ def main_worker_stage1(args,log_s1_name,subdir):
         trainer.train(epoch, train_loader_ir, train_loader_rgb, train_loader_all_ir, train_loader_all_rgb, optimizer, modal_classifier_optimizer_1,
                       print_freq=args.print_freq, train_iters=len(train_loader_ir),adv_flag=args.adv_flag)
 
-        # ---- AG-ReID.v2: evaluate exp4 (C->A) every epoch, Rank-1 selects model_best ----
-        sel = evaluate_agreidv2(
+        # ---- LAGPeR: evaluate exp4 (G->A) every epoch, Rank-1 selects model_best ----
+        sel = evaluate_lagper(
             model, args.data_dir, protocols=(SELECTION_PROTOCOL,),
             height=args.height, width=args.width,
             batch_size=getattr(args, 'test_batch', 64), workers=args.workers)[SELECTION_PROTOCOL]
@@ -726,24 +726,24 @@ def main_worker_stage1(args,log_s1_name,subdir):
             'best_R1': best_R1,
             'best_mAP': best_mAP,
         }, is_best, fpath=osp.join(args.logs_dir, 'checkpoint.pth.tar'))
-        print('\n * Finished epoch {:3d}  exp4(C->A) R1: {:5.1%}  mAP: {:5.1%}  '
+        print('\n * Finished epoch {:3d}  exp4(G->A) R1: {:5.1%}  mAP: {:5.1%}  '
               'best R1: {:5.1%} (epoch {}){}\n'.format(
                   epoch, r1, mAP, best_R1, best_epoch, ' *' if is_best else ''))
 ############################
         lr_scheduler.step()
         lr_scheduler_modal.step()
 
-    # ---- AG-ReID.v2: model_best of this stage on all four protocols ----
-    print('==> Test model_best on AG-ReID.v2 exp1/exp2/exp4/exp5')
+    # ---- LAGPeR: model_best of this stage on all three protocols ----
+    print('==> Test model_best on LAGPeR A2G/G2A/G2A+G')
     checkpoint = load_checkpoint(osp.join(args.logs_dir, 'model_best.pth.tar'))
     model.load_state_dict(checkpoint['state_dict'])
-    results = evaluate_agreidv2(
+    results = evaluate_lagper(
         model, args.data_dir, protocols=ALL_PROTOCOLS,
         height=args.height, width=args.width,
         batch_size=getattr(args, 'test_batch', 64), workers=args.workers)
     write_results_csv(
         results,
-        osp.join(args.logs_dir, 'agreidv2_results_seed{}.csv'.format(args.seed)),
+        osp.join(args.logs_dir, 'lagper_results_seed{}.csv'.format(args.seed)),
         extra={'method': 'PCAL', 'stage': 1,
                'best_epoch': checkpoint['epoch'] - 1, 'seed': args.seed})
     end_time = time.monotonic()
@@ -1053,8 +1053,8 @@ def main_worker_stage2(args,log_s1_name,log_s2_name,subdir,update_subdir=None):
                       print_freq=args.print_freq, train_iters=len(train_loader_ir),adv_flag=args.adv_flag)
 
 
-        # ---- AG-ReID.v2: evaluate exp4 (C->A) every epoch, Rank-1 selects model_best ----
-        sel = evaluate_agreidv2(
+        # ---- LAGPeR: evaluate exp4 (G->A) every epoch, Rank-1 selects model_best ----
+        sel = evaluate_lagper(
             model, args.data_dir, protocols=(SELECTION_PROTOCOL,),
             height=args.height, width=args.width,
             batch_size=getattr(args, 'test_batch', 64), workers=args.workers)[SELECTION_PROTOCOL]
@@ -1069,23 +1069,23 @@ def main_worker_stage2(args,log_s1_name,log_s2_name,subdir,update_subdir=None):
             'best_R1': best_R1,
             'best_mAP': best_mAP,
         }, is_best, fpath=osp.join(args.logs_dir, 'checkpoint.pth.tar'))
-        print('\n * Finished epoch {:3d}  exp4(C->A) R1: {:5.1%}  mAP: {:5.1%}  '
+        print('\n * Finished epoch {:3d}  exp4(G->A) R1: {:5.1%}  mAP: {:5.1%}  '
               'best R1: {:5.1%} (epoch {}){}\n'.format(
                   epoch, r1, mAP, best_R1, best_epoch, ' *' if is_best else ''))
 ############################
         lr_scheduler.step()
         lr_scheduler_modal.step()
-    # ---- AG-ReID.v2: model_best of this stage on all four protocols ----
-    print('==> Test model_best on AG-ReID.v2 exp1/exp2/exp4/exp5')
+    # ---- LAGPeR: model_best of this stage on all three protocols ----
+    print('==> Test model_best on LAGPeR A2G/G2A/G2A+G')
     checkpoint = load_checkpoint(osp.join(args.logs_dir, 'model_best.pth.tar'))
     model.load_state_dict(checkpoint['state_dict'])
-    results = evaluate_agreidv2(
+    results = evaluate_lagper(
         model, args.data_dir, protocols=ALL_PROTOCOLS,
         height=args.height, width=args.width,
         batch_size=getattr(args, 'test_batch', 64), workers=args.workers)
     write_results_csv(
         results,
-        osp.join(args.logs_dir, 'agreidv2_results_seed{}.csv'.format(args.seed)),
+        osp.join(args.logs_dir, 'lagper_results_seed{}.csv'.format(args.seed)),
         extra={'method': 'PCAL', 'stage': 2,
                'best_epoch': checkpoint['epoch'] - 1, 'seed': args.seed})
     end_time = time.monotonic()
